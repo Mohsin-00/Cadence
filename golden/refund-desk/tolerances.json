@@ -1,0 +1,7 @@
+{
+  "policy officer": {"parsed.reason": {"similarity": 0.5}},
+  "manager": {"why": {"similarity": 0.5}},
+  "writer": {"text": {"similarity": 0.5}},
+  "email": {"text": {"similarity": 0.5}},
+  "output": {"reason": {"similarity": 0.5}}
+}

@@ -1,0 +1,73 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "cadence-engine"
+version = "0.1.0"
+description = "A durable execution engine for AI agent pipelines: survives crashes, retries, waits for humans, replays deterministically."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+dependencies = [
+    "asyncpg>=0.30",
+    "fastapi>=0.115",
+    "pydantic>=2.9",
+    "redis>=5.0",
+    "uvicorn>=0.30",
+]
+
+[project.optional-dependencies]
+llm = ["langchain-core>=1.0", "langchain-anthropic>=1.0"]
+dev = [
+    "httpx>=0.27",
+    "hypothesis>=6.100",
+    "mypy>=1.11",
+    "psutil>=6.0",
+    "pytest>=8.0",
+    "pytest-asyncio>=0.24",
+    "pytest-xdist>=3.6",
+    "ruff>=0.6",
+]
+
+[project.scripts]
+cadence = "cadence.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["cadence", "pipelines"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+addopts = "-ra --strict-markers -m 'not outage'"
+markers = [
+    "process: starts and kills real worker processes",
+    "outage: crashes Postgres and Redis, so it must run alone: pytest -m outage",
+]
+filterwarnings = ["error::pytest.PytestUnraisableExceptionWarning"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "ASYNC", "RUF", "SIM"]
+ignore = ["RUF001", "RUF002", "RUF003", "SIM105", "SIM905"]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests and scripts poll, start processes and look at small files, on purpose.
+"tests/*" = ["ASYNC110", "ASYNC221", "ASYNC230", "ASYNC240"]
+"scripts/*" = ["ASYNC110", "ASYNC220", "ASYNC221"]
+
+[tool.mypy]
+python_version = "3.12"
+packages = ["cadence", "pipelines"]
+disallow_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true
+
+[[tool.mypy.overrides]]
+module = ["asyncpg.*", "langchain_core.*", "langchain_anthropic.*"]
+ignore_missing_imports = true

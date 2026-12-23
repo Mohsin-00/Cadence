@@ -1,0 +1,19 @@
+{
+  "orders": {
+    "PK-1042": {"customer_id": "C-1", "item": "Electric kettle", "paid": 4500, "days_since_delivery": 3},
+    "PK-1077": {"customer_id": "C-2", "item": "Desk lamp", "paid": 6200, "days_since_delivery": 9},
+    "PK-1103": {"customer_id": "C-3", "item": "Wireless headphones", "paid": 7900, "days_since_delivery": 21},
+    "PK-1120": {"customer_id": "C-4", "item": "Smartphone", "paid": 64999, "days_since_delivery": 2},
+    "PK-1131": {"customer_id": "C-5", "item": "Television", "paid": 89000, "days_since_delivery": 25},
+    "PK-1158": {"customer_id": "C-2", "item": "Office chair", "paid": 18500, "days_since_delivery": 6},
+    "PK-0987": {"customer_id": "C-6", "item": "Table fan", "paid": 3300, "days_since_delivery": 45}
+  },
+  "customers": {
+    "C-1": {"name": "Ayesha Khan", "earlier_refunds": 0},
+    "C-2": {"name": "Bilal Ahmed", "earlier_refunds": 1},
+    "C-3": {"name": "Sana Malik", "earlier_refunds": 0},
+    "C-4": {"name": "Usman Tariq", "earlier_refunds": 0},
+    "C-5": {"name": "Hira Yousaf", "earlier_refunds": 2},
+    "C-6": {"name": "Omar Farooq", "earlier_refunds": 4}
+  }
+}

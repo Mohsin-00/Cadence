@@ -1,0 +1,11 @@
+**/__pycache__
+**/node_modules
+.git
+.github
+.hypothesis
+.local
+.*_cache
+.venv
+docs
+tests
+web/dist

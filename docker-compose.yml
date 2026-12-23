@@ -1,0 +1,64 @@
+# Everything, on http://127.0.0.1:8000:
+#
+#     docker compose up --build
+#     docker compose kill -s SIGKILL worker      and see what happens to its runs
+#     docker compose up -d --scale worker=4
+#
+# `python scripts/dev.py` uses only postgres and redis from here, and runs the rest itself.
+
+x-cadence: &cadence
+  build: .
+  environment:
+    CADENCE_DATABASE_URL: postgresql://cadence:cadence@postgres:5432/cadence
+    CADENCE_REDIS_URL: redis://redis:6379/0
+    CADENCE_LEASE_TTL_S: "5"
+    CADENCE_DESK_DIR: /data/desk
+    CADENCE_LEDGER_DIR: /data/ledgers
+    ANTHROPIC_API_KEY: # taken from your environment, if it is set there
+  volumes: [data:/data]
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: cadence
+      POSTGRES_PASSWORD: cadence
+      POSTGRES_DB: cadence
+    command: postgres -c max_connections=200
+    ports: ["127.0.0.1:55432:5432"]
+    volumes: [postgres:/var/lib/postgresql/data]
+    healthcheck:
+      test: pg_isready -U cadence -h 127.0.0.1
+      interval: 1s
+      retries: 30
+
+  redis:
+    image: redis:7
+    ports: ["127.0.0.1:56379:6379"]
+    healthcheck:
+      test: redis-cli ping
+      interval: 1s
+      retries: 30
+
+  api:
+    <<: *cadence
+    command: sh -c "cadence migrate && exec cadence api --host 0.0.0.0"
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: python -c "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/healthz')"
+      interval: 2s
+      retries: 30
+
+  worker:
+    <<: *cadence
+    deploy: { replicas: 2 }
+    stop_grace_period: 15s
+    depends_on:
+      api: { condition: service_healthy } # it creates the tables
+
+volumes:
+  postgres:
+  data:
