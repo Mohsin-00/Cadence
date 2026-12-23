@@ -1,6 +1,6 @@
 # Cadence
 
-[![ci](https://github.com/Mohsin-00/cadence/actions/workflows/ci.yml/badge.svg)](https://github.com/Mohsin-00/cadence/actions/workflows/ci.yml)
+[![ci](https://github.com/Mohsin-00/Cadence/actions/workflows/ci.yml/badge.svg)](https://github.com/Mohsin-00/Cadence/actions/workflows/ci.yml)
 
 A durable execution engine for AI agent pipelines, in Python on Postgres. Kill the process in the
 middle of a run, and another one continues at the same step. Edit a prompt, and the runs you have
@@ -220,8 +220,8 @@ step where the difference began.
 You need Python 3.12 or newer, and Node 22.12 or newer to build the UI.
 
 ```sh
-git clone https://github.com/Mohsin-00/cadence
-cd cadence
+git clone https://github.com/Mohsin-00/Cadence
+cd Cadence
 python -m venv .venv
 .venv\Scripts\activate              # Linux and macOS: source .venv/bin/activate
 pip install -e ".[llm,dev]"
