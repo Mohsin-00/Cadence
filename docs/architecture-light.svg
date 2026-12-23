@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="710" height="314" viewBox="0 0 710 314" role="img">
+  <title>How Cadence works</title>
+  <!-- architecture-dark.svg is the same drawing. Only the colours in the style differ. -->
+  <style>
+    text { font: 15px -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; fill: #1f2328; text-anchor: middle }
+    .name { font-weight: 600 }
+    .detail { font-size: 13.5px }
+    .label { font-size: 13px; fill: #59636e }
+    .box { fill: #f6f8fa; stroke: #8c959f; stroke-width: 1.5 }
+    .truth { fill: #e9f2fc; stroke: #257de0; stroke-width: 1.5 }
+    .arrow { fill: none; stroke: #59636e; stroke-width: 1.5 }
+    .hint { stroke-dasharray: 4 4 }
+    .head { fill: #59636e }
+  </style>
+  <defs>
+    <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path class="head" d="M0 0 10 5 0 10z"/>
+    </marker>
+  </defs>
+
+  <rect class="box" x="5" y="5" width="160" height="50" rx="25"/>
+  <text class="name" x="85" y="35">UI · HTTP · CLI</text>
+
+  <path class="arrow" d="M85 58V125" marker-start="url(#head)" marker-end="url(#head)"/>
+  <text class="label" x="97" y="87" style="text-anchor: start">start, approve, cancel</text>
+  <text class="label" x="97" y="104" style="text-anchor: start">live events</text>
+
+  <rect class="box" x="10" y="128" width="150" height="56" rx="8"/>
+  <text class="name" x="85" y="161">API</text>
+
+  <path class="arrow" d="M163 156H257" marker-end="url(#head)"/>
+  <text class="label" x="209" y="131">append to</text>
+  <text class="label" x="209" y="147">the log</text>
+
+  <path class="truth" d="M260 106V206A85 11 0 0 0 430 206V106"/>
+  <ellipse class="truth" cx="345" cy="106" rx="85" ry="11"/>
+  <text class="name" x="345" y="150">Postgres</text>
+  <text class="detail" x="345" y="172">events, step results,</text>
+  <text class="detail" x="345" y="190">leases, checkpoints</text>
+
+  <path class="arrow" d="M433 156H537" marker-start="url(#head)" marker-end="url(#head)"/>
+  <text class="label" x="485" y="131">lease, append,</text>
+  <text class="label" x="485" y="147">renew</text>
+
+  <rect class="box" x="552" y="116" width="150" height="56" rx="8"/>
+  <rect class="box" x="546" y="122" width="150" height="56" rx="8"/>
+  <rect class="box" x="540" y="128" width="150" height="56" rx="8"/>
+  <text class="name" x="615" y="161">Workers</text>
+
+  <path class="arrow" d="M620 114V62" marker-end="url(#head)"/>
+  <text class="label" x="608" y="93" style="text-anchor: end">steps</text>
+
+  <rect class="box" x="540" y="5" width="160" height="54" rx="27"/>
+  <text class="name" x="620" y="28">Claude, tools,</text>
+  <text class="name" x="620" y="46">payments, email</text>
+
+  <path class="arrow hint" d="M85 184V263Q85 275 97 275H287" marker-end="url(#head)"/>
+  <text class="label" x="188" y="266">wake up</text>
+
+  <path class="box" d="M290 253V299A55 8 0 0 0 400 299V253"/>
+  <ellipse class="box" cx="345" cy="253" rx="55" ry="8"/>
+  <text class="name" x="345" y="286">Redis</text>
+
+  <path class="arrow hint" d="M400 275H603Q615 275 615 263V187" marker-end="url(#head)"/>
+  <text class="label" x="508" y="266">where to look</text>
+</svg>

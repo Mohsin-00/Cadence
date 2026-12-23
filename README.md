@@ -33,16 +33,12 @@ on a stand-in that follows their prompts by rule unless you choose a model.
 
 ## How it works
 
-```mermaid
-%%{init: {"flowchart": {"rankSpacing": 28}}}%%
-flowchart TB
-    you(["UI · HTTP · CLI"]) <-->|"start, approve, cancel<br>live events"| api["API"]
-    api -.->|"wake up"| redis[("Redis")]
-    api -->|"append to the log"| pg[("Postgres<br>events, step results,<br>leases, checkpoints")]
-    redis -.->|"where to look"| workers["Workers"]
-    pg <-->|"lease, append, renew"| workers
-    workers -->|"steps"| world(["Claude, tools,<br>payments, email"])
-```
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/architecture-dark.svg">
+    <img alt="The API appends to the log in Postgres and wakes workers through Redis. Workers lease runs in Postgres, append to the log, and run the steps, which call Claude, tools, payments and email." src="docs/architecture-light.svg">
+  </picture>
+</p>
 
 - **The log is the state.** Whatever happens to a run is a row in `events`. The database refuses
   to change one, and lets one go only when the log of a finished run is compacted. There is no
