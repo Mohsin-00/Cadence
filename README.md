@@ -1,6 +1,6 @@
 # Cadence
 
-[![ci](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
+[![ci](https://github.com/Mohsin-00/cadence/actions/workflows/ci.yml/badge.svg)](https://github.com/Mohsin-00/cadence/actions/workflows/ci.yml)
 
 A durable execution engine for AI agent pipelines, in Python on Postgres. Kill the process in the
 middle of a run, and another one continues at the same step. Edit a prompt, and the runs you have
@@ -65,31 +65,18 @@ This is the pipeline in the demo, shortened from
 ```python
 @workflow("refund-desk", version=1)
 async def refund_desk(ctx, ticket):
-    facts = await agent(
-        ctx,
-        "investigator",
-        model=MODEL,
-        system=INVESTIGATOR,
-        prompt=ticket["message"],
-        answer=Facts,
-        tools=[look_up_order, look_up_customer],
-    )
-    decision = await agent(
-        ctx,
-        "policy officer",
-        model=MODEL,
-        system=POLICY,
-        prompt=facts.model_dump_json(),
-        answer=Decision,
-    )
+    facts = await agent(ctx, "investigator", model=MODEL, system=INVESTIGATOR,
+                        prompt=ticket["message"], answer=Facts,
+                        tools=[look_up_order, look_up_customer])
+    decision = await agent(ctx, "policy officer", model=MODEL, system=POLICY,
+                           prompt=facts.model_dump_json(), answer=Decision)
 
     if decision.amount > MANAGER_LIMIT:
         await ctx.approval("manager", decision.model_dump())  # minutes, or weeks
     await ctx.step(pay_refund, {"order_id": facts.order_id, "amount": decision.amount})
 
-    letter = await agent(
-        ctx, "writer", model=MODEL, system=WRITER, prompt=decision.model_dump_json()
-    )
+    letter = await agent(ctx, "writer", model=MODEL, system=WRITER,
+                         prompt=decision.model_dump_json())
     await ctx.step(send_email, {"to": ticket["from"], "text": letter})
 ```
 
@@ -170,8 +157,8 @@ to a model. This is what the engine adds to that:
 | Added to a whole run of 10 steps | 176 ms | 235 ms | 272 ms |
 | From `kill -9` to the run being taken over | 8.4 s | 8.5 s | 8.5 s |
 
-All 500 complete, also when one of the four workers is killed on the way. Nobody used the laptop
-meanwhile, and that matters: with a busy browser in front, the p99 of a step rose to as much as
+All 500 complete, also when one of the four workers is killed on the way. No browser was busy on
+the laptop meanwhile, and that matters: with one in front, the p99 of a step rose to as much as
 590 ms. [The full report](docs/load-test.md) comes from `python scripts/loadtest.py`.
 
 ## Tradeoffs
@@ -233,6 +220,8 @@ step where the difference began.
 You need Python 3.12 or newer, and Node 22.12 or newer to build the UI.
 
 ```sh
+git clone https://github.com/Mohsin-00/cadence
+cd cadence
 python -m venv .venv
 .venv\Scripts\activate              # Linux and macOS: source .venv/bin/activate
 pip install -e ".[llm,dev]"
@@ -243,7 +232,9 @@ python scripts/dev.py down
 
 On Windows this needs neither Docker nor admin rights. It downloads Postgres and
 [Garnet](https://github.com/microsoft/garnet), a server that speaks Redis' protocol, into `.local/`
-and runs them from there. On Linux and macOS it starts Postgres and Redis with Docker.
+and runs them from there. If PowerShell refuses to activate the environment, allow it for that
+window with `Set-ExecutionPolicy -Scope Process RemoteSigned`. On Linux and macOS, `dev.py` starts
+Postgres and Redis with Docker.
 
 Everything in containers instead: `docker compose up --build`.
 
@@ -266,7 +257,9 @@ Pipelines made of ready activities can also be posted as JSON to `POST /workflow
 pytest -n 3                         # about two minutes, and it does kill processes
 pytest -m outage                    # crashes Postgres and Redis too, so it runs alone
 cadence eval refund-desk            # two of nine fail, as they should
-cd web && npm test && npm run e2e   # the second needs `python scripts/dev.py up`
+cd web
+npm test
+npm run e2e                         # needs `python scripts/dev.py up`
 ```
 
 | | |

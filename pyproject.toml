@@ -50,6 +50,7 @@ filterwarnings = ["error::pytest.PytestUnraisableExceptionWarning"]
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+extend-exclude = ["*.md"]  # the code in there is laid out for reading
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "ASYNC", "RUF", "SIM"]
