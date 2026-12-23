@@ -34,12 +34,13 @@ on a stand-in that follows their prompts by rule unless you choose a model.
 ## How it works
 
 ```mermaid
-flowchart LR
+%%{init: {"flowchart": {"rankSpacing": 28}}}%%
+flowchart TB
     you(["UI · HTTP · CLI"]) <-->|"start, approve, cancel<br>live events"| api["API"]
-    api -->|"append to the log"| pg[("Postgres<br>events, step results,<br>leases, checkpoints")]
-    pg <-->|"lease, append, renew"| workers["Workers"]
     api -.->|"wake up"| redis[("Redis")]
-    redis -.->|"where to look"| workers
+    api -->|"append to the log"| pg[("Postgres<br>events, step results,<br>leases, checkpoints")]
+    redis -.->|"where to look"| workers["Workers"]
+    pg <-->|"lease, append, renew"| workers
     workers -->|"steps"| world(["Claude, tools,<br>payments, email"])
 ```
 
