@@ -21,6 +21,7 @@ import os
 import shutil
 import signal
 import socket
+import ssl
 import subprocess
 import sys
 import tarfile
@@ -28,6 +29,8 @@ import time
 import urllib.request
 import zipfile
 from pathlib import Path
+
+import certifi
 
 ROOT = Path(__file__).resolve().parent.parent
 LOCAL = ROOT / ".local"
@@ -84,13 +87,16 @@ def download(name: str) -> Path:
     def digest() -> str:
         return hashlib.file_digest(path.open("rb"), algorithm).hexdigest() if path.exists() else ""
 
+    # A new Windows lacks many root certificates until one of its own programs asks for them.
+    trusted = ssl.create_default_context()
+    trusted.load_verify_locations(certifi.where())
     for _ in range(20):
         if digest() == want:
             return path
         have = path.stat().st_size if path.exists() else 0
         request = urllib.request.Request(url, headers={"Range": f"bytes={have}-"})
         try:
-            with urllib.request.urlopen(request, timeout=60) as response:
+            with urllib.request.urlopen(request, timeout=60, context=trusted) as response:
                 size = int(response.headers.get("Content-Length", 0)) / 1e6
                 say(f"downloading {name} from {url.split('/')[2]}, {size:.0f} MB")
                 mode = "ab" if response.status == 206 else "wb"

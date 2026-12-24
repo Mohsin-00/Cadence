@@ -228,7 +228,8 @@ python scripts/dev.py down
 ```
 
 Without git, choose *Code* and *Download ZIP* on GitHub, unpack it, and open a terminal in the
-folder that contains `pyproject.toml`.
+folder that contains `pyproject.toml`. [CI](.github/workflows/ci.yml) does the same after every push,
+on a Windows that has nothing but Python, and runs the commands above.
 
 On Windows this needs neither Docker nor admin rights. The first start downloads Postgres,
 [Garnet](https://github.com/microsoft/garnet), which is a server that speaks Redis' protocol, and

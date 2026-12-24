@@ -57,6 +57,38 @@ jobs:
       - run: python scripts/demo.py --yes --no-browser
       - run: python scripts/dev.py down
 
+  # GitHub's Windows machines have .NET, Visual C++ and much more, which hides what is missing.
+  bare-windows:
+    name: the ZIP, on a Windows with nothing but Python
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - name: Pack what GitHub offers as Download ZIP
+        run: |
+          mkdir zip
+          git archive --format=zip --prefix=Cadence-main/ --output=zip/Cadence-main.zip HEAD
+      - name: Run the commands from the README's setup, without admin rights
+        run: |
+          @'
+          if ((Get-Command dotnet, npm -ErrorAction SilentlyContinue) -or
+              (Test-Path C:\Windows\System32\msvcp140.dll)) { 'This Windows is not bare.'; exit 1 }
+          $ErrorActionPreference = 'Stop'
+          $ProgressPreference = 'SilentlyContinue'
+          Expand-Archive C:\zip\Cadence-main.zip $env:USERPROFILE
+          cd $env:USERPROFILE\Cadence-main
+          $commands = (Get-Content README.md -Raw) -split '```' -match '^sh\s+git clone' -split '\n' `
+            -replace '#.*' | ForEach-Object Trim | Where-Object { $_ } | Select-Object -Skip 3
+          if (-not $commands) { 'The setup commands are not in the README any more.'; exit 1 }
+          foreach ($command in $commands) {
+            "> $command"
+            Invoke-Expression $command
+            if ($LASTEXITCODE) { Get-Content .local\logs\*.log -Tail 20; exit 1 }
+          }
+          '@ > zip/setup.ps1
+          docker run --rm --user ContainerUser --volume "${PWD}\zip:C:\zip:ro" `
+            python:3.15-windowsservercore-ltsc2025 powershell -File C:\zip\setup.ps1
+
   web:
     runs-on: ubuntu-latest
     timeout-minutes: 10
