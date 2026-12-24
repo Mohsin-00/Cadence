@@ -36,6 +36,27 @@ jobs:
       - name: Golden runs
         run: cadence eval refund-desk --version 1
 
+  first-steps:
+    name: the README's first steps, ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: pip install -e ".[llm,dev]"
+      - run: python scripts/dev.py up
+      - run: python scripts/demo.py --yes --no-browser
+      - run: python scripts/dev.py down
+
   web:
     runs-on: ubuntu-latest
     timeout-minutes: 10

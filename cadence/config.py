@@ -11,10 +11,11 @@ from typing import Any
 @dataclass(frozen=True, slots=True)
 class Settings:
     # Uncommon ports on purpose, so this never collides with a Postgres or Redis you
-    # already run. docker-compose.yml and scripts/dev.py both publish on these.
-    database_url: str = "postgresql://cadence:cadence@127.0.0.1:55432/cadence"
+    # already run, and below 32768, because systems hand out higher ones by themselves.
+    # docker-compose.yml and scripts/dev.py both publish on these.
+    database_url: str = "postgresql://cadence:cadence@127.0.0.1:25432/cadence"
     db_schema: str = "public"
-    redis_url: str = "redis://127.0.0.1:56379/0"
+    redis_url: str = "redis://127.0.0.1:26379/0"
     redis_prefix: str = "cadence:"
     pool_size: int = 10
 

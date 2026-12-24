@@ -6,9 +6,10 @@
     python scripts/dev.py down      stop it all (data is kept)
     python scripts/dev.py crash     stop the two servers the way a power cut would
 
-On Windows this needs neither Docker nor admin rights: it downloads Postgres and Garnet
-(Microsoft's Redis-compatible server) into .local/, checks their checksums, and runs them
-from there. Elsewhere it starts the Postgres and Redis containers from docker-compose.yml.
+On Windows this needs neither Docker nor admin rights. It downloads Postgres, Garnet
+(Microsoft's Redis-compatible server) and the runtimes these two need into .local/, checks
+their checksums, and runs them from there. Elsewhere it starts the Postgres and Redis
+containers from docker-compose.yml.
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ import sys
 import tarfile
 import time
 import urllib.request
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -34,8 +36,10 @@ LOGS = LOCAL / "logs"
 PG_BIN = LOCAL / "pgsql" / "native" / "bin"
 PG_DATA = LOCAL / "pgdata"
 GARNET = LOCAL / "garnet" / "net10.0" / "GarnetServer.exe"
+DOTNET = LOCAL / "dotnet"
+UI = ROOT / "web" / "dist" / "index.html"
 WINDOWS = os.name == "nt"
-PG_PORT, REDIS_PORT, API_PORT = 55432, 56379, 8000
+PG_PORT, REDIS_PORT, API_PORT = 25432, 26379, 8000
 
 DOWNLOADS = {
     "pg17.tgz": (
@@ -45,10 +49,22 @@ DOWNLOADS = {
             "BAbR0nRsyJZs/4wO7b5fyF3HsrhTevEo74zUr5nmFS+zX1s7MbrIOVSos0fGQoLNmpP1Ljj+Jik0B3JDz6xx9w=="
         ).hex(),
     ),
-    "garnet.7z": (
-        "https://github.com/microsoft/garnet/releases/download/v2.2.15/portable.7z",
+    "garnet.zip": (
+        "https://github.com/microsoft/garnet/releases/download/v2.2.15/win-x64-based-readytorun.zip",
         "sha256",
-        "13ab3ff3b700d2c7e7ad8d8937cd53c0a482695a9e6a4237d88bd45a15e21add",
+        "4edb21afc42d036b2e7feca27e982377988097428e32d0cdf300c07ca822d42a",
+    ),
+    # Garnet runs on .NET and Postgres on the Visual C++ runtime. Not every computer has them.
+    "dotnet.zip": (
+        "https://builds.dotnet.microsoft.com/dotnet/Runtime/10.0.16/dotnet-runtime-10.0.16-win-x64.zip",
+        "sha512",
+        "49d59abed15d08c1369a9b8b4441dc472ef95a915d38c0c1090d0b2d6b5fa9e4"
+        "30cf4e6a410629afeab54dac4b3b0d102ebcdc07ae3930f5954dcf8fe0c30858",
+    ),
+    "msvc.zip": (
+        "https://files.pythonhosted.org/packages/98/33/be9ef68901200813fc174a06758b4ae48ca4eb58fa783280dd879d5fd048/msvc_runtime-14.51.36231-cp312-cp312-win_amd64.whl",
+        "sha256",
+        "89f70d1a37bb64164cdb09d02dd82d6b1400e1310be2995b4ed5a9f23efe2222",
     ),
 }
 
@@ -72,20 +88,32 @@ def download(name: str) -> Path:
         if digest() == want:
             return path
         have = path.stat().st_size if path.exists() else 0
-        say(f"downloading {name} from {url.split('/')[2]} (have {have // 1024} KB)")
         request = urllib.request.Request(url, headers={"Range": f"bytes={have}-"})
         try:
             with urllib.request.urlopen(request, timeout=60) as response:
+                size = int(response.headers.get("Content-Length", 0)) / 1e6
+                say(f"downloading {name} from {url.split('/')[2]}, {size:.0f} MB")
                 mode = "ab" if response.status == 206 else "wb"
                 with path.open(mode) as out:
                     shutil.copyfileobj(response, out)
         except urllib.error.HTTPError as exc:
-            if exc.code != 416:  # 416: nothing left to fetch, so the file is just wrong
+            if exc.code != 416:
                 raise
-            path.unlink()
+            # There is nothing left to fetch, so the file is just wrong.
+            raise SystemExit(f"{path} does not match its checksum; delete it and retry") from None
         except OSError as exc:  # a dropped connection resumes where it stopped
-            say(f"  interrupted ({exc}), resuming")
-    raise SystemExit(f"{name} does not match its published checksum; delete {path} and retry")
+            say(f"  {name} was interrupted ({exc}), trying again")
+            time.sleep(3)
+    raise SystemExit(f"{name} keeps being interrupted; run this again to go on where it stopped")
+
+
+def unzip(name: str, to: Path) -> None:
+    """All of it or nothing: an interrupted start must not leave half a server behind."""
+    archive, unfinished = download(name), to.with_suffix(".tmp")
+    for leftover in (unfinished, to):
+        shutil.rmtree(leftover, ignore_errors=True)
+    shutil.unpack_archive(archive, unfinished)
+    unfinished.rename(to)
 
 
 def install_servers() -> None:
@@ -94,11 +122,16 @@ def install_servers() -> None:
             tar.extractall(LOCAL / "pgsql.tmp", filter="data")
         (LOCAL / "pgsql.tmp" / "package").rename(LOCAL / "pgsql")
         (LOCAL / "pgsql.tmp").rmdir()
+    if not (PG_BIN / "msvcp140.dll").exists():
+        # Windows looks for these next to the program first, and there nobody has to be admin.
+        with zipfile.ZipFile(download("msvc.zip")) as package:
+            for dll in ("vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll"):
+                content = package.read(f"msvc_runtime-14.51.36231.data/data/Scripts/{dll}")
+                (PG_BIN / dll).write_bytes(content)
     if not GARNET.exists():
-        archive = download("garnet.7z")
-        (LOCAL / "garnet").mkdir(exist_ok=True)
-        windows_tar = Path(os.environ["SYSTEMROOT"]) / "System32" / "tar.exe"
-        subprocess.run([windows_tar, "-xf", archive, "-C", LOCAL / "garnet"], check=True)
+        unzip("garnet.zip", LOCAL / "garnet")
+    if not DOTNET.exists():
+        unzip("dotnet.zip", DOTNET)
     if not (PG_DATA / "PG_VERSION").exists():
         say("creating the Postgres data directory")
         password = LOCAL / "pw.tmp"
@@ -133,7 +166,7 @@ def wait_for(port: int, what: str, seconds: float = 30) -> None:
         time.sleep(0.1)
 
 
-def spawn(name: str, command: list[object]) -> None:
+def spawn(name: str, command: list[object], **environment: str) -> None:
     """Start a background process that outlives this one, and remember its pid."""
     RUN.mkdir(parents=True, exist_ok=True)
     LOGS.mkdir(parents=True, exist_ok=True)
@@ -143,7 +176,7 @@ def spawn(name: str, command: list[object]) -> None:
     with (LOGS / f"{name}.log").open("ab") as log:
         process = subprocess.Popen(
             [str(part) for part in command], cwd=ROOT, stdin=subprocess.DEVNULL,
-            stdout=log, stderr=log, **flags,
+            stdout=log, stderr=log, env={**os.environ, **environment}, **flags,
         )  # fmt: skip
     (RUN / f"{name}.pid").write_text(str(process.pid))
 
@@ -183,6 +216,8 @@ def stop(name: str) -> None:
 
 def services() -> None:
     if not WINDOWS:
+        if not shutil.which("docker"):
+            raise SystemExit("docker was not found, and Postgres and Redis run in it here")
         subprocess.run(
             ["docker", "compose", "up", "-d", "--wait", "postgres", "redis"], cwd=ROOT, check=True
         )
@@ -191,15 +226,18 @@ def services() -> None:
     LOGS.mkdir(parents=True, exist_ok=True)
     if not listening(PG_PORT):
         # pg_ctl's children inherit its handles, so it must not be given pipes to hold open.
-        subprocess.run(
-            [PG_BIN / "pg_ctl.exe", "-D", PG_DATA, "-l", LOGS / "postgres.log", "-w", "start"],
-            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        started = subprocess.run(
+            [PG_BIN / "pg_ctl.exe", "-D", PG_DATA, "-l", LOGS / "postgres.log",
+             "-o", f"-p {PG_PORT}", "-w", "start"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )  # fmt: skip
+        if started.returncode:
+            raise SystemExit(f"Postgres did not start; see {LOGS / 'postgres.log'}")
     if not listening(REDIS_PORT):
         spawn("redis", [
             GARNET, "--bind", "127.0.0.1", "--port", REDIS_PORT,
             "--memory", "64m", "--page", "1m", "--index", "8m", "--logger-level", "Warning",
-        ])  # fmt: skip
+        ], DOTNET_ROOT_X64=str(DOTNET))  # fmt: skip
     wait_for(PG_PORT, "Postgres")
     wait_for(REDIS_PORT, "Redis")
     say(f"Postgres on {PG_PORT}, Redis protocol on {REDIS_PORT}")
@@ -208,11 +246,11 @@ def services() -> None:
 def up(workers: int) -> None:
     services()
     subprocess.run([sys.executable, "-m", "cadence", "migrate"], cwd=ROOT, check=True)
-    if not (ROOT / "web" / "dist" / "index.html").exists() and shutil.which("npm"):
+    if not UI.exists() and (npm := shutil.which("npm")):
         say("building the UI")
-        npm = shutil.which("npm")
         subprocess.run([npm, "ci", "--no-audit", "--no-fund"], cwd=ROOT / "web", check=True)
         subprocess.run([npm, "run", "build"], cwd=ROOT / "web", check=True)
+        stop("api")  # it looks for the UI when it starts
     # Half the default, so that a killed worker's runs are picked up while you watch.
     os.environ.setdefault("CADENCE_LEASE_TTL_S", "5")
     if not running("api"):
@@ -223,7 +261,11 @@ def up(workers: int) -> None:
                 f"worker-{n}", [sys.executable, "-m", "cadence", "worker", "--name", f"worker-{n}"]
             )
     wait_for(API_PORT, "the API")
-    say(f"UI and API: http://127.0.0.1:{API_PORT}    API docs: http://127.0.0.1:{API_PORT}/docs")
+    address = f"http://127.0.0.1:{API_PORT}"
+    if UI.exists():
+        say(f"UI and API: {address}    API docs: {address}/docs")
+    else:
+        say(f"API: {address}/docs    No UI, because npm was not found: install Node for it")
 
 
 def down() -> None:

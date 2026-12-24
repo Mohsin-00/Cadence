@@ -214,12 +214,12 @@ step where the difference began.
 
 ## Setup
 
-You need Python 3.12 or newer, and Node 22.12 or newer to build the UI.
+You need Python 3.12 or newer, Node 22.12 or newer for the UI, and Docker unless you use Windows.
 
 ```sh
 git clone https://github.com/Mohsin-00/Cadence
 cd Cadence
-python -m venv .venv
+py -m venv .venv                    # Linux and macOS: python3 -m venv .venv
 .venv\Scripts\activate              # Linux and macOS: source .venv/bin/activate
 pip install -e ".[llm,dev]"
 python scripts/dev.py up            # the UI is on http://127.0.0.1:8000
@@ -227,11 +227,15 @@ python scripts/demo.py              # the demo above, live
 python scripts/dev.py down
 ```
 
-On Windows this needs neither Docker nor admin rights. It downloads Postgres and
-[Garnet](https://github.com/microsoft/garnet), a server that speaks Redis' protocol, into `.local/`
-and runs them from there. If PowerShell refuses to activate the environment, allow it for that
-window with `Set-ExecutionPolicy -Scope Process RemoteSigned`. On Linux and macOS, `dev.py` starts
-Postgres and Redis with Docker.
+Without git, choose *Code* and *Download ZIP* on GitHub, unpack it, and open a terminal in the
+folder that contains `pyproject.toml`.
+
+On Windows this needs neither Docker nor admin rights. The first start downloads Postgres,
+[Garnet](https://github.com/microsoft/garnet), which is a server that speaks Redis' protocol, and
+what these two need to run, about 110 MB in all. Everything stays in `.local/`. If PowerShell
+refuses to activate the environment, allow it for that window with
+`Set-ExecutionPolicy -Scope Process RemoteSigned`. On Linux and macOS, `dev.py` starts Postgres and
+Redis with Docker.
 
 Everything in containers instead: `docker compose up --build`.
 

@@ -97,6 +97,9 @@ def main() -> None:
     parser.add_argument("--model", default="offline:1.5:flaky", help="or claude-opus-5-6")
     args = parser.parse_args()
     dev.up(workers=2)
+    if not dev.UI.exists():
+        dev.say("there is no UI to click Approve in, so the refund is approved for you")
+        args.yes = args.no_browser = True
     try:
         story(args.model, args.yes, not args.no_browser)
     finally:
